@@ -195,14 +195,23 @@ addEventListener('keydown', e => { if ($('view').hidden) return; if (['ArrowRigh
 // ---------- keep the music on this device ----------
 const allPages = (real) => Object.entries(LIB.books).filter(([, B]) => !real || !B.f).flatMap(([b, B]) => Array.from({ length: B.n }, (_, i) => b + '-' + (i + 1)));
 const savedKeys = async () => new Set(await idb('readonly', s => s.getAllKeys()).catch(() => []) || []);
+// true only once the app's own files are really stored for opening offline
+const appSaved = async () => {
+  if (!PACKED || !('serviceWorker' in navigator)) return false;
+  try {
+    await navigator.serviceWorker.register('sw.js');
+    return await Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise(r => setTimeout(() => r(false), 8000))]);
+  } catch { try { return !!(await navigator.serviceWorker.getRegistration())?.active; } catch { return false; } }
+};
 const saveUI = async note => {
   if (!LIB) return loadUI(note);
   const have = await savedKeys(), real = allPages(true), all = allPages(false), R = real.filter(k => have.has(k)).length, A = all.filter(k => have.has(k)).length;
   $('pr').hidden = true; $('sb').replaceChildren();
   const btn = (t, fn, go) => { const b = el('button', { className: 'b' + (go ? ' go' : ''), textContent: t }); b.onclick = fn; $('sb').append(b); };
   if (PACKED) {
+    const offline = await appSaved();
     $('sh').textContent = 'Your music is on this device';
-    $('sp').textContent = note || `${A.toLocaleString()} of ${all.length.toLocaleString()} pages are stored here. The app works with no internet.`;
+    $('sp').textContent = note || `${A.toLocaleString()} of ${all.length.toLocaleString()} pages are stored here. ${offline ? 'The app is ready to open with no internet.' : 'The app itself is not saved for offline use yet. Stay online, close it and open it again.'}`;
     const f = el('input', { type: 'file', hidden: true, id: 'pack' }); f.onchange = () => f.files[0] && importPack(f.files[0]); $('sb').append(f);
     btn('Load a newer music file', () => f.click());
   } else {
@@ -270,5 +279,5 @@ const start = async old => {
 };
 window.claude?.hot?.snapshot?.(() => ({ q: $('q').value, tab }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-if (PACKED && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (PACKED) appSaved();
 }
