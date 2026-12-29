@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" data-packed="1">
+<head>
+<meta charset="utf-8">
+<title>Gig Book</title>
+<meta name="claude:search" content="A searchable songbook for jazz gigs. Type a tune name and its lead sheet opens at the right page, from an A to Z list of charts across three books. A Practice section keeps method books in subject folders. Blue header with a large search box, plain list, full-screen page viewer; like a fake book index or sheet music reader.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gig Book">
+<meta name="theme-color" content="#1746d1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c0d10);--ink:light-dark(#101218,#f1f2f5);--soft:light-dark(#5a6070,#a3a9b8);--line:light-dark(#e2e5ec,#262932);--chip:light-dark(#e9eefc,#1b2748);--chipink:light-dark(#1238ad,#b9caff);--blue:#1746d1;--hot:#ffde3b;--hand:"Marker Felt","Chalkboard SE","Comic Neue",cursive}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 "Avenir Next",Avenir,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 12px}
+.in{max-width:none}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+h1{font:400 28px/1 var(--hand);margin:0;flex:1}
+.tabs{display:flex;background:#0f33a0;border-radius:12px;padding:3px}
+.tabs button{border:0;background:none;color:#fff;min-height:40px;padding:0 16px;border-radius:9px;font-weight:600}
+.tabs button[aria-pressed=true]{background:#fff;color:#1238ad}
+.find{position:relative}
+#q{width:100%;height:56px;border:0;border-radius:14px;padding:0 56px 0 18px;font-size:22px;font-weight:600;background:#fff;color:#101218;-webkit-appearance:none}
+#q::placeholder{color:#697086;font-weight:500}
+#q::-webkit-search-cancel-button{display:none}
+#clear{position:absolute;right:4px;top:4px;width:48px;height:48px;border:0;background:none;color:#4a5166;font-size:26px}
+main{padding:8px 44px 80px 16px}
+main.wide{padding-right:16px}
+.state{color:var(--soft);font-size:15px;margin:10px 0 4px}
+h2{font:400 26px/1 var(--hand);margin:22px 0 6px;scroll-margin-top:150px}
+.rows{list-style:none;margin:0;padding:0}
+.rows li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);min-height:52px;break-inside:avoid}
+.t{flex:1;text-align:left;border:0;background:none;padding:12px 0;min-height:52px;font-weight:600}
+.v{border:0;border-radius:9px;background:var(--chip);color:var(--chipink);font-size:14px;font-weight:600;min-width:44px;min-height:44px;padding:0 10px;white-space:nowrap}
+.best .t{font-size:21px}
+@media(min-width:760px){.rows{columns:2;column-gap:36px}.rows.best{columns:1}}
+#az{position:fixed;right:0;top:calc(136px + env(safe-area-inset-top));bottom:calc(8px + env(safe-area-inset-bottom));width:40px;display:flex;flex-direction:column;z-index:4;touch-action:none;user-select:none;-webkit-user-select:none}
+#az button{flex:1;border:0;background:none;padding:0;color:var(--chipink);font-size:14px;font-weight:700;line-height:1}
+.fold{border-bottom:1px solid var(--line)}
+.fold>summary{display:flex;align-items:center;gap:12px;min-height:60px;cursor:pointer;list-style:none;font-weight:700;font-size:19px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:"";width:9px;height:9px;border:solid var(--chipink);border-width:0 3px 3px 0;transform:rotate(-45deg);margin:0 4px;flex:none}
+.fold[open]>summary::before{transform:rotate(45deg)}
+.fold>summary span{flex:1}.fold>summary small{color:var(--soft);font-weight:500;font-size:15px}
+.books{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px;padding:6px 0 24px}
+.book{border:0;background:none;padding:0;text-align:left;font-weight:600;font-size:16px;line-height:1.25;display:block;width:100%}
+.book .c{display:block;aspect-ratio:3/4;background:var(--line) center/cover no-repeat;margin-bottom:8px;border-radius:3px;box-shadow:0 1px 5px #0004}
+.book small{display:block;color:var(--soft);font-weight:500;font-size:14px}
+.ed{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.b{border:1.5px solid var(--line);background:var(--bg);border-radius:11px;min-height:44px;padding:0 16px;font-weight:600}
+.b.go{background:var(--blue);border-color:var(--blue);color:#fff}
+.f{border:1.5px solid var(--line);background:var(--bg);border-radius:11px;min-height:44px;padding:0 12px;font-size:16px;flex:1 1 160px}
+select.f{width:100%;margin-top:8px}
+#save{border-top:1px solid var(--line);margin-top:36px;padding-top:18px}
+#save h2{margin-top:0}#save p{max-width:60ch;margin:6px 0 12px}
+progress{width:100%;height:10px;accent-color:var(--blue)}
+#view{position:fixed;inset:0;z-index:20;background:#fff;color:#101218;display:flex;flex-direction:column}
+#bar{display:flex;align-items:center;gap:6px;background:var(--blue);color:#fff;padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
+#bar button{border:0;background:#0f33a0;color:#fff;border-radius:10px;min-height:44px;min-width:44px;padding:0 12px;font-weight:600;font-size:15px;white-space:nowrap}
+#bar button[aria-pressed=true]{background:#fff;color:#1238ad}
+#ttl{flex:1;padding:0 6px;overflow:hidden}
+#ttl b,#ttl span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ttl b{font-size:18px}#ttl span{font-size:14px;opacity:.9}
+#vers{display:flex;gap:6px;background:var(--blue);padding:0 8px 8px;overflow-x:auto}
+#vers button{flex:none;border:0;border-radius:10px;min-height:44px;padding:0 14px;background:#0f33a0;color:#fff;font-weight:600;font-size:15px}
+#vers button[aria-pressed=true]{background:#fff;color:#1238ad}
+#pages{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.p{flex:0 0 100%;height:100%;scroll-snap-align:start;overflow-y:auto;display:flex;justify-content:center;align-items:flex-start}
+.p img{display:block;width:100%;height:100%;object-fit:contain}
+#view.width .p img{height:auto;object-fit:initial}
+@media(orientation:landscape) and (min-width:900px){#view:not(.width):not(.one) .p{flex-basis:50%}}
+#view.night{background:#000}#view.night .p img{filter:invert(1)}#view.night .p{color:#fff}
+.p em{margin:auto;font-style:normal;padding:24px;text-align:center;max-width:34ch}
+#foot{display:flex;align-items:center;gap:10px;padding:4px 12px calc(4px + env(safe-area-inset-bottom));background:#eef1f8;color:#101218}
+#foot button{border:0;background:#dbe2f6;border-radius:10px;min-width:56px;min-height:44px;font-size:22px;line-height:1}
+#foot input{flex:1;height:44px;accent-color:var(--blue)}#foot span{font-size:15px;min-width:5.5em;text-align:center}
+#view.full #bar,#view.full #vers,#view.full #foot{display:none}
+@media(max-width:560px){#fit{display:none}#bar .opt{padding:0 9px;font-size:14px}#ttl b{font-size:16px}h1{font-size:24px}.tabs button{padding:0 12px}}
+</style>
+</head>
+<body>
+<header><div class="in">
+ <div class="top"><h1>Gig Book</h1><div class="tabs"><button id="tabT" aria-pressed="true">Tunes</button><button id="tabP" aria-pressed="false">Practice</button></div></div>
+ <div class="find"><input id="q" type="search" placeholder="Search a tune" aria-label="Search tunes and practice books" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button id="clear" aria-label="Clear search" hidden>×</button></div>
+</div></header>
+<main><div class="in"><div id="list"><p class="state">Opening your tunes…</p></div>
+<section id="save" hidden><h2 id="sh"></h2><p id="sp"></p><progress id="pr" max="1" value="0" hidden></progress><div class="ed" id="sb"></div></section></div></main>
+<nav id="az" aria-label="Jump to letter"></nav>
+<div id="view" role="dialog" aria-modal="true" aria-label="Chart" hidden>
+ <div id="bar"><button id="back" aria-label="Back to list">Back</button><div id="ttl"><b></b><span></span></div><button class="opt" id="fit" aria-pressed="false">Wide</button><button class="opt" id="night" aria-pressed="false">Night</button><button class="opt" id="again">Search</button></div>
+ <div id="vers" hidden></div>
+ <div id="pages" tabindex="0"></div>
+ <div id="foot"><button id="prev" aria-label="Previous page">‹</button><input id="sl" type="range" min="1" value="1" aria-label="Page"><span id="pn"></span><button id="next" aria-label="Next page">›</button></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
