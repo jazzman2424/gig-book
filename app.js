@@ -76,10 +76,12 @@ const keep = () => { store.set('folders', folders); draw(); };
 
 // ---------- lists ----------
 const label = v => 'Book ' + v.b;
+// two tunes can share a page: those charts carry s:1 and are matched by title too
+const chartId = (t, v) => { const k = v.b + '-' + v.p[0]; return [k, k + 'b', k + 'c'].find(i => CHARTS[i] && (!CHARTS[i].s || sortKey(CHARTS[i].t) === t.key)); };
 const row = t => {
   const li = el('li');
   const b = el('button', { className: 't', textContent: t.t }); b.onclick = () => openTune(t, 0); li.append(b);
-  if (t.v.some(v => CHARTS[v.b + '-' + v.p[0]])) b.append(el('span', { className: 'k', textContent: '12 keys' }));
+  if (t.v.some(v => chartId(t, v))) b.append(el('span', { className: 'k', textContent: '12 keys' }));
   t.v.forEach((v, i) => { const c = el('button', { className: 'v', textContent: label(v), ariaLabel: `${t.t}, Real Book ${v.b}` }); c.onclick = () => openTune(t, i); li.append(c); });
   return li;
 };
@@ -197,7 +199,7 @@ addEventListener('keydown', e => { if ($('view').hidden) return; if (['ArrowRigh
 // ---------- transpose: charts stored as notes, redrawn in any key ----------
 let engraver, sheet = null;
 const loadEngraver = () => engraver ||= new Promise((res, rej) => { const s = el('script', { src: 'abcjs.js' }); s.onload = () => res(window.ABCJS); s.onerror = () => { engraver = null; s.remove(); rej(new Error('engraver')); }; document.head.append(s); });
-const chartKey = () => cur?.t ? cur.t.v[cur.i].b + '-' + cur.t.v[cur.i].p[0] : '';
+const chartKey = () => cur?.t && chartId(cur.t, cur.t.v[cur.i]) || '';
 const chartNow = () => CHARTS[chartKey()];
 const setKey = (n, oct = 0) => {
   const was = store.get('keys', {}); if (n === null) delete was[chartKey()]; else was[chartKey()] = [n, oct]; store.set('keys', was);
@@ -215,6 +217,8 @@ const keyBar = () => {
   K.scrollLeft = at;
 };
 const how = (c, n) => { const d = (n - Chart.home(c) + 12) % 12; return d === 0 ? 'the printed B♭ key' : d === 10 ? 'concert key' : d === 7 ? 'key for E♭ horns' : ''; };
+// after a key change the engraver repeats its cancelling naturals at the start of the next line: keep them only at the change itself
+const tidyKeys = t => { for (const l of t.lines) for (const s of l.staff || []) if (s.key?.accidentals) s.key.accidentals = s.key.accidentals.filter(a => a.acc !== 'natural'); return t; };
 const drawSheet = async () => {
   const c = chartNow(), v = $('view'); v.classList.toggle('sheeton', !!sheet);
   const r = cur.t.v[cur.i];
@@ -234,7 +238,9 @@ const drawSheet = async () => {
   $('pages').replaceChildren(el('div', { className: 'p' }, S)); $('pages').scrollLeft = 0; $('foot').hidden = true; v.classList.add('one');
   if (!A) { ink.textContent = 'The music could not be drawn. Close the app and open it again while online.'; return; }
   const w = Math.min(1000, $('pages').clientWidth - 24), phone = w < 560;
-  A.renderAbc(ink, Chart.toABC(c, want.n, want.oct, phone ? 2 : 0), { staffwidth: phone ? 400 : 760, paddingtop: 0, paddingbottom: 0, paddingleft: 4, paddingright: 4, responsive: 'resize', add_classes: true, jazzchords: false, format: { gchordfont: 'Arial 15 bold', annotationfont: 'Arial 14 bold', stretchlast: 1, staffsep: 30, sysstaffsep: 20, measurefont: 'Arial 10' } });
+  A.renderAbc(ink, Chart.toABC(c, want.n, want.oct, phone ? 2 : 0), { staffwidth: phone ? 400 : 760, paddingtop: 0, paddingbottom: 0, paddingleft: 4, paddingright: 4, responsive: 'resize', add_classes: true, jazzchords: false, afterParsing: tidyKeys, format: { gchordfont: 'Arial 15 bold', annotationfont: 'Arial 14 bold', stretchlast: 1, staffsep: 30, sysstaffsep: 20, measurefont: 'Arial 10' } });
+  // words over the last bar can run past the right edge: slide them back in
+  const W = ink.querySelector('svg')?.viewBox.baseVal.width; if (W) for (const t of ink.querySelectorAll('text')) { const b = t.getBBox(), over = b.x + b.width + 4 - W; if (over > 0) t.setAttribute('transform', `translate(${-over})`); }
 };
 $('tr').onclick = () => { const o = $('keys').hidden; $('keys').hidden = !o; $('tr').setAttribute('aria-pressed', o); };
 
