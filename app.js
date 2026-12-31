@@ -7,7 +7,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('gb.' +
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/['’‘.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const sortKey = s => norm(s).replace(/^(the|a) (?=.)/, '');
 
-let LIB, TUNES = [], tab = 'T', editing = false, cur = null;
+let CHARTS = {}, LIB, TUNES = [], tab = 'T', editing = false, cur = null;
 
 // ---------- pages: saved on this device first, then the chunk files ----------
 const DB = new Promise(res => { try { const r = indexedDB.open('gigbook', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => res(r.result); r.onerror = r.onblocked = () => res(null); } catch { res(null); } });
@@ -79,6 +79,7 @@ const label = v => 'Book ' + v.b;
 const row = t => {
   const li = el('li');
   const b = el('button', { className: 't', textContent: t.t }); b.onclick = () => openTune(t, 0); li.append(b);
+  if (t.v.some(v => CHARTS[v.b + '-' + v.p[0]])) b.append(el('span', { className: 'k', textContent: '12 keys' }));
   t.v.forEach((v, i) => { const c = el('button', { className: 'v', textContent: label(v), ariaLabel: `${t.t}, Real Book ${v.b}` }); c.onclick = () => openTune(t, i); li.append(c); });
   return li;
 };
@@ -173,11 +174,12 @@ function openTune(t, i) {
   $('ttl').firstChild.textContent = t.t; $('ttl').lastChild.textContent = `Real Book ${v.b} in B♭, p. ${v.n}`;
   $('vers').hidden = t.v.length < 2;
   $('vers').replaceChildren(...t.v.map((x, j) => { const b = el('button', { textContent: `Real Book ${x.b}, p. ${x.n}` }); b.setAttribute('aria-pressed', j === i); b.onclick = () => openTune(t, j); return b; }));
-  show(v.p.map(p => [v.b, p]), 1);
+  const c = chartNow(), k = store.get('keys', {})[chartKey()]; sheet = c && k ? { n: k[0], oct: k[1] } : null;
+  $('keys').hidden = !sheet; $('tr').setAttribute('aria-pressed', !!sheet); keyBar(); drawSheet();
 }
 function openBook(b) {
   open(); cur = { book: b }; const B = LIB.books[b];
-  $('ttl').firstChild.textContent = B.t; $('ttl').lastChild.textContent = B.by || folderOf(b); $('vers').hidden = true;
+  $('ttl').firstChild.textContent = B.t; $('ttl').lastChild.textContent = B.by || folderOf(b); $('vers').hidden = $('keys').hidden = $('tr').hidden = true; sheet = null; $('view').classList.remove('sheeton');
   show(Array.from({ length: B.n }, (_, i) => [b, i + 1]), store.get('at.' + b, 1));
 }
 $('pages').addEventListener('scroll', () => { clearTimeout(sizer); sizer = setTimeout(() => { const P = $('pages'), w = P.firstChild?.offsetWidth; if (w) { pageNo = Math.min(+$('sl').max, Math.round(P.scrollLeft / w) + 1); mark(); } }, 90); });
@@ -191,6 +193,50 @@ addEventListener('popstate', () => { if (!$('view').hidden) shut(); });
 addEventListener('resize', () => { if (!$('view').hidden) jump(pageNo, false); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('view').hidden) awake(true); });
 addEventListener('keydown', e => { if ($('view').hidden) return; if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); step(1); } else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); step(-1); } else if (e.key === 'Escape') close(); });
+
+// ---------- transpose: charts stored as notes, redrawn in any key ----------
+let engraver, sheet = null;
+const loadEngraver = () => engraver ||= new Promise((res, rej) => { const s = el('script', { src: 'abcjs.js' }); s.onload = () => res(window.ABCJS); s.onerror = () => { engraver = null; s.remove(); rej(new Error('engraver')); }; document.head.append(s); });
+const chartKey = () => cur?.t ? cur.t.v[cur.i].b + '-' + cur.t.v[cur.i].p[0] : '';
+const chartNow = () => CHARTS[chartKey()];
+const setKey = (n, oct = 0) => {
+  const was = store.get('keys', {}); if (n === null) delete was[chartKey()]; else was[chartKey()] = [n, oct]; store.set('keys', was);
+  sheet = n === null ? null : { n, oct }; keyBar(); drawSheet();
+};
+const keyBar = () => {
+  const c = chartNow(), K = $('keys'); $('tr').hidden = !c; if (!c) { K.hidden = true; return; }
+  const home = Chart.home(c), at = K.scrollLeft;
+  const b = (t, on, fn, aria, cls = '') => { const x = el('button', { textContent: t, className: cls }); if (on !== null) x.setAttribute('aria-pressed', on); if (aria) x.setAttribute('aria-label', aria); x.onclick = fn; return x; };
+  const oct = sheet?.oct || 0;
+  const move = [el('i'), b('8va ↓', null, () => setKey(sheet.n, Math.max(-1, oct - 1)), 'Down an octave'), b('8va ↑', null, () => setKey(sheet.n, Math.min(1, oct + 1)), 'Up an octave')];
+  if (sheet) { move[1].disabled = oct < 0; move[2].disabled = oct > 0; }
+  K.replaceChildren(b('Original page', !sheet, () => setKey(null)), b('Concert', !!sheet && sheet.n === (home + 10) % 12, () => setKey((home + 10) % 12)), b('E♭ horns', !!sheet && sheet.n === (home + 7) % 12, () => setKey((home + 7) % 12)), el('i'),
+    ...Array.from({ length: 12 }, (_, i) => (home + i) % 12).map(n => b(Chart.label(c, n), sheet?.n === n, () => setKey(n, 0), 'Key of ' + Chart.label(c, n) + (n === home ? ', as printed' : ''), n === home ? 'in0' : '')), ...(sheet ? move : []));
+  K.scrollLeft = at;
+};
+const how = (c, n) => { const d = (n - Chart.home(c) + 12) % 12; return d === 0 ? 'the printed B♭ key' : d === 10 ? 'concert key' : d === 7 ? 'key for E♭ horns' : ''; };
+const drawSheet = async () => {
+  const c = chartNow(), v = $('view'); v.classList.toggle('sheeton', !!sheet);
+  const r = cur.t.v[cur.i];
+  if (!sheet) { $('ttl').lastChild.textContent = `Real Book ${r.b} in B♭, p. ${r.n}`; show(r.p.map(p => [r.b, p]), 1); return; }
+  const want = sheet; let A; try { A = await loadEngraver(); } catch { A = null; } if (want !== sheet || v.hidden) return;
+  lazy?.disconnect(); urls.forEach(URL.revokeObjectURL); urls = [];
+  const name = Chart.label(c, want.n), as = how(c, want.n), ink = el('div', { className: 'ink' });
+  $('ttl').lastChild.textContent = `In ${name}${as ? ', ' + as : ''}`;
+  const S = el('div', { className: 'sheet' }, el('h3', { textContent: c.t }), el('p', { textContent: [name + (as ? ` (${as})` : ''), c.feel].filter(Boolean).join(' · ') }));
+  // the player's own sign-off, kept on this device; it lapses if the chart's music later changes
+  const ok = store.get('checked', {}), id = chartKey(), music = c.lines.join('\n');
+  if (ok[id] !== music) {
+    const w = el('div', { className: 'warn' }, 'Not checked by you yet. Compare with the original page before a gig. '), b = el('button', { className: 'b', textContent: 'Mark as checked' });
+    b.onclick = e => { e.stopPropagation(); store.set('checked', { ...store.get('checked', {}), [id]: music }); w.remove(); }; w.append(b); S.append(w);
+  }
+  S.append(ink); if (c.note) S.append(el('p', { textContent: 'Note: ' + (want.n === Chart.home(c) ? c.note : c.note + ' Chord names in this note are in the printed key.') }));
+  $('pages').replaceChildren(el('div', { className: 'p' }, S)); $('pages').scrollLeft = 0; $('foot').hidden = true; v.classList.add('one');
+  if (!A) { ink.textContent = 'The music could not be drawn. Close the app and open it again while online.'; return; }
+  const w = Math.min(1000, $('pages').clientWidth - 24), phone = w < 560;
+  A.renderAbc(ink, Chart.toABC(c, want.n, want.oct, phone ? 2 : 0), { staffwidth: phone ? 400 : 760, paddingtop: 0, paddingbottom: 0, paddingleft: 4, paddingright: 4, responsive: 'resize', add_classes: true, jazzchords: false, format: { gchordfont: 'Arial 15 bold', annotationfont: 'Arial 14 bold', stretchlast: 1, staffsep: 30, sysstaffsep: 20, measurefont: 'Arial 10' } });
+};
+$('tr').onclick = () => { const o = $('keys').hidden; $('keys').hidden = !o; $('tr').setAttribute('aria-pressed', o); };
 
 // ---------- keep the music on this device ----------
 const allPages = (real) => Object.entries(LIB.books).filter(([, B]) => !real || !B.f).flatMap(([b, B]) => Array.from({ length: B.n }, (_, i) => b + '-' + (i + 1)));
@@ -269,7 +315,8 @@ const start = async old => {
     const saved = await getSaved('library');
     if (!saved) return loadUI();
     LIB = JSON.parse(new TextDecoder().decode(saved));
-  } else try { LIB = await (await fetch('library.json')).json(); } catch { $('list').replaceChildren(el('p', { className: 'state', textContent: 'Your tune list could not load. Check your connection and reopen the app.' })); return; }
+    try { CHARTS = JSON.parse(new TextDecoder().decode(await getSaved('charts') || new Uint8Array([123, 125]))); } catch {}
+  } else try { fetch('charts.json').then(r => r.ok ? r.json() : {}).then(c => { CHARTS = c; draw(); }).catch(() => {}); LIB = await (await fetch('library.json')).json(); } catch { $('list').replaceChildren(el('p', { className: 'state', textContent: 'Your tune list could not load. Check your connection and reopen the app.' })); return; }
   const by = new Map();
   for (const [t, b, p, n, alias] of LIB.tunes) { const key = sortKey(t); let x = by.get(key); if (!x) by.set(key, x = { t, key, full: norm(t), alias: norm(alias || ''), g: /^[a-z]/.test(key) ? key[0].toUpperCase() : '#', v: [] }); if (!x.alias && alias) x.alias = norm(alias); x.v.push({ b: String(b), p, n }); }
   TUNES = [...by.values()].sort((a, b) => a.key < b.key ? -1 : 1);

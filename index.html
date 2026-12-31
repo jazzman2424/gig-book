@@ -84,6 +84,21 @@ progress{width:100%;height:10px;accent-color:var(--blue)}
 #foot input{flex:1;height:44px;accent-color:var(--blue)}#foot span{font-size:15px;min-width:5.5em;text-align:center}
 #view.full #bar,#view.full #vers,#view.full #foot{display:none}
 @media(max-width:560px){#fit{display:none}#bar .opt{padding:0 9px;font-size:14px}#ttl b{font-size:16px}h1{font-size:24px}.tabs button{padding:0 12px}}
+#keys button:disabled{opacity:.45}
+.k{margin-left:8px;font-size:12px;font-weight:600;color:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
+#keys{display:flex;gap:6px;background:var(--blue);padding:0 8px 8px;overflow-x:auto}
+#keys button{flex:none;border:0;border-radius:10px;min-height:44px;min-width:44px;padding:0 11px;background:#0f33a0;color:#fff;font-weight:600;font-size:16px}
+#keys button[aria-pressed=true]{background:#fff;color:#1238ad}
+#keys .in0{box-shadow:inset 0 0 0 2px #8fa8f5}
+#keys i{flex:none;width:1px;background:#5474dd;margin:6px 2px}
+#view.full #keys{display:none}
+.sheet{width:100%;min-height:100%;padding:10px 12px 28px;display:flex;flex-direction:column;align-items:center;background:#fff}
+.sheet h3{font:400 30px/1.1 var(--hand);margin:4px 0 2px;text-align:center}
+.sheet p{margin:0 0 6px;font-size:15px;color:#4a5166;text-align:center;max-width:60ch}
+.sheet .warn{background:#fff3c2;color:#4d3b00;border-radius:9px;padding:7px 12px;margin:4px 0 8px;font-size:15px;text-align:center}.sheet .warn .b{margin:4px 0 0 6px;background:#fff;color:#4d3b00;border-color:#d9bd4a}
+.sheet .ink{width:100%;max-width:1000px}.sheet svg{display:block;width:100%;height:auto}
+#view.night .sheet{filter:invert(1)}
+#view.sheeton:not(.width) .p{flex-basis:100%!important}
 </style>
 </head>
 <body>
@@ -95,11 +110,13 @@ progress{width:100%;height:10px;accent-color:var(--blue)}
 <section id="save" hidden><h2 id="sh"></h2><p id="sp"></p><progress id="pr" max="1" value="0" hidden></progress><div class="ed" id="sb"></div></section></div></main>
 <nav id="az" aria-label="Jump to letter"></nav>
 <div id="view" role="dialog" aria-modal="true" aria-label="Chart" hidden>
- <div id="bar"><button id="back" aria-label="Back to list">Back</button><div id="ttl"><b></b><span></span></div><button class="opt" id="fit" aria-pressed="false">Wide</button><button class="opt" id="night" aria-pressed="false">Night</button><button class="opt" id="again">Search</button></div>
+ <div id="bar"><button id="back" aria-label="Back to list">Back</button><div id="ttl"><b></b><span></span></div><button class="opt" id="tr" aria-pressed="false" hidden>Key</button><button class="opt" id="fit" aria-pressed="false">Wide</button><button class="opt" id="night" aria-pressed="false">Night</button><button class="opt" id="again">Search</button></div>
  <div id="vers" hidden></div>
+ <div id="keys" role="group" aria-label="Choose a key" hidden></div>
  <div id="pages" tabindex="0"></div>
  <div id="foot"><button id="prev" aria-label="Previous page">‹</button><input id="sl" type="range" min="1" value="1" aria-label="Page"><span id="pn"></span><button id="next" aria-label="Next page">›</button></div>
 </div>
+<script src="transpose.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
